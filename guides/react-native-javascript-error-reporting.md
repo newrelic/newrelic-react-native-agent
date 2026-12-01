@@ -43,9 +43,15 @@ file for you automatically on every prebuild — see the [Expo section](../READM
 
 On iOS, the source map is uploaded by a build-phase script (`upload-react-native-sourcemap`) included in the `dsym-upload-tools` folder — the same folder used for [dSYM uploads](https://docs.newrelic.com/docs/mobile-monitoring/new-relic-mobile-ios/configuration/upload-dsyms-bitcode-apps). You pass the User API key and application token as arguments to that script.
 
-1. If you haven't already set up dSYM uploads, copy the `dsym-upload-tools` folder into your project's `SRCROOT` (typically your `ios` folder).
-2. In Xcode, select your target, open the **Build Phases** tab, and add a **New Run Script Build Phase**. Drag it to run **after** the "Bundle React Native code and images" phase.
-3. Add the following to the run script, replacing the placeholders with your User API key and application token:
+1. Copy the `dsym-upload-tools` folder from `node_modules/newrelic-react-native-agent/plugin/` into your project's `SRCROOT` (typically your `ios` folder), replacing any copy you already have for dSYM uploads.
+2. In Xcode, select your target and open the **Build Phases** tab. React Native writes a source map only when `SOURCEMAP_FILE` is set, so add this line at the start of the "Bundle React Native code and images" phase script:
+
+   ```bash
+   export SOURCEMAP_FILE="${DERIVED_FILE_DIR}/main.jsbundle.map"
+   ```
+
+3. Add a **New Run Script Build Phase** and drag it to run **after** the "Bundle React Native code and images" phase.
+4. Add the following to the run script, replacing the placeholders with your User API key and application token:
 
    ```bash
    ARTIFACT_DIR="${BUILD_DIR%Build/*}"
