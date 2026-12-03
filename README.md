@@ -434,7 +434,7 @@ If neither environment variable is set, the plugin leaves `newrelic.properties` 
 
 Unlike Android, the dSYM and React Native source map upload scripts
 (`run-symbol-tool` and `upload-react-native-sourcemap`, from the
-[`dsym-upload-tools`](https://github.com/newrelic/newrelic-ios-agent-spm/tree/main/dsym-upload-tools)
+[`dsym-upload-tools`](https://github.com/newrelic/newrelic-ios-agent/tree/main/dsym-upload-tools)
 folder) don't ship inside the `NewRelicAgent` CocoaPod, and the Run Script build phase
 that invokes them normally has to be added by hand in Xcode — which doesn't survive
 `expo prebuild` regenerating `ios/` from scratch. The plugin vendors both scripts and,

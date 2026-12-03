@@ -28,4 +28,9 @@ SCRIPT="$WORK_DIRECTORY/upload-react-native-sourcemap.swift"
 ## but it will incur delays in the build process while the source map uploads.
 # /usr/bin/xcrun --sdk macosx swift "$SCRIPT" $INGEST_API_KEY $APP_TOKEN $DEBUG_FLAG
 
+# In an archive build the .app is moved into the .xcarchive right after this build phase,
+# usually before the backgrounded script starts, so its Info.plist has to be read here.
+NEWRELIC_SOURCEMAP_APP_VERSION=$( /usr/bin/plutil -extract CFBundleShortVersionString raw -o - "${BUILT_PRODUCTS_DIR}/${INFOPLIST_PATH}" 2>/dev/null )
+export NEWRELIC_SOURCEMAP_APP_VERSION
+
 /usr/bin/xcrun --sdk macosx swift "$SCRIPT" $INGEST_API_KEY $APP_TOKEN $DEBUG_FLAG > upload_sourcemap_results.log 2>&1 &

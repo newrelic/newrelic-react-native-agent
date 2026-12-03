@@ -156,28 +156,12 @@ func start() {
         print("Warning: Could not determine file size: \(error)")
     }
 
-    // Extract version info from Info.plist
-    guard let infoplistPath = environment["INFOPLIST_PATH"],
-          let builtProductsDir = environment["BUILT_PRODUCTS_DIR"] else {
-        print("Error: Could not find Info.plist path from environment")
-        exit(1)
-    }
-
-    let builtInfoPlistPath = "\(builtProductsDir)/\(infoplistPath)"
-
-    guard let infoPlist = NSDictionary(contentsOfFile: builtInfoPlistPath) else {
-        print("Error: Could not read Info.plist at: \(builtInfoPlistPath)")
-        exit(1)
-    }
-
-    guard let appVersion = infoPlist["CFBundleShortVersionString"] as? String else {
-        print("Error: Could not read CFBundleShortVersionString from Info.plist")
-        exit(1)
-    }
-
-    guard let buildNumber = infoPlist["CFBundleVersion"] as? String else {
-        print("Error: Could not read CFBundleVersion from Info.plist")
-        exit(1)
+    // Set by the upload-react-native-sourcemap wrapper.
+    let appVersion: String
+    if let wrapperAppVersion = environment["NEWRELIC_SOURCEMAP_APP_VERSION"], !wrapperAppVersion.isEmpty {
+        appVersion = wrapperAppVersion
+    } else {
+        appVersion = appVersionFromInfoPlist()
     }
 
     // jsBundleId is the same as appVersion (CFBundleShortVersionString)
@@ -233,6 +217,33 @@ func start() {
 }
 
 // MARK: - Helper Functions
+
+func appVersionFromInfoPlist() -> String {
+    guard let infoplistPath = environment["INFOPLIST_PATH"],
+          let builtProductsDir = environment["BUILT_PRODUCTS_DIR"] else {
+        print("Error: Could not find Info.plist path from environment")
+        exit(1)
+    }
+
+    let builtInfoPlistPath = "\(builtProductsDir)/\(infoplistPath)"
+
+    guard let infoPlist = NSDictionary(contentsOfFile: builtInfoPlistPath) else {
+        print("Error: Could not read Info.plist at: \(builtInfoPlistPath)")
+        exit(1)
+    }
+
+    guard let appVersion = infoPlist["CFBundleShortVersionString"] as? String else {
+        print("Error: Could not read CFBundleShortVersionString from Info.plist")
+        exit(1)
+    }
+
+    guard let buildNumber = infoPlist["CFBundleVersion"] as? String else {
+        print("Error: Could not read CFBundleVersion from Info.plist")
+        exit(1)
+    }
+
+    return appVersion
+}
 
 func uploadSourceMap(
     apiKey: String,
