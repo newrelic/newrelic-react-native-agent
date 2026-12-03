@@ -136,7 +136,14 @@ jobs:
 
           # Update CHANGELOG.md
           TODAY=$(date +%Y-%m-%d)
-          sed -i "2i\\## $NEW_VERSION ($TODAY)\n\n- Auto-release from commit: ${COMMIT_MSG}\n\n" CHANGELOG.md
+          CHANGELOG_TMP=$(mktemp)
+          trap 'rm -f "$CHANGELOG_TMP"' EXIT
+          {
+            head -n 1 CHANGELOG.md
+            printf '## %s (%s)\n\n- Auto-release from commit: %s\n\n' "$NEW_VERSION" "$TODAY" "$COMMIT_MSG"
+            tail -n +2 CHANGELOG.md
+          } > "$CHANGELOG_TMP"
+          cat "$CHANGELOG_TMP" > CHANGELOG.md
 
           # Commit and push changes
           git add package.json CHANGELOG.md
