@@ -134,15 +134,25 @@ jobs:
           # Update package.json
           jq --arg version "$NEW_VERSION" '.version = $version' package.json > package-tmp.json && mv package-tmp.json package.json
 
+          # Keep the Android framework version string resource equal to package.json (the native Android agent
+          # reads it for platformVersion). sed exits 0 when nothing matches, so assert the new version landed.
+          RES=android/src/main/res/values/com_newrelic_application_framework_version.xml
+          sed -i "s|\(<string name=\"com_newrelic_application_framework_version\" translatable=\"false\">\)[^<]*|\1${NEW_VERSION}|" "$RES"
+          if ! grep -Fq ">${NEW_VERSION}</string>" "$RES"; then
+            echo "::error file=$RES::expected version ${NEW_VERSION} after substitution but it is absent. The sed pattern no longer matches; the version was NOT updated."
+            exit 1
+          fi
+
           # Update CHANGELOG.md
           TODAY=$(date +%Y-%m-%d)
           sed -i "2i\\## $NEW_VERSION ($TODAY)\n\n- Auto-release from commit: ${COMMIT_MSG}\n\n" CHANGELOG.md
 
           # Commit and push changes
-          git add package.json CHANGELOG.md
+          git add package.json "$RES" CHANGELOG.md
           git commit -m "chore: bump version to $NEW_VERSION [skip ci]
 
           - Auto-bumped version based on commit type
+          - Updated Android framework version resource
           - Updated CHANGELOG.md
 
           🤖 Generated with [Claude Code](https://claude.com/claude-code)
