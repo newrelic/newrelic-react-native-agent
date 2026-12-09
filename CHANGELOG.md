@@ -1,4 +1,11 @@
 # Changelog
+## 1.9.7
+
+## Bug Fixes
+
+- Updated the Native Android NDK agent to version 1.1.6. With `nativeCrashReportingEnabled: true`, it fixes native crashes after the app returns to the foreground, and native crash reports that were missing on arm64 devices with pointer authentication (PAC).
+
+
 ## 1.9.6
 
 ## Improvements
