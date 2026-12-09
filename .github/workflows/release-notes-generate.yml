@@ -40,7 +40,7 @@ jobs:
         with:
           fetch-depth: 0 # tags and history
           persist-credentials: false
-      - uses: newrelic/newrelic-android-agent/.github/actions/release-notes/generate@78fd5ff47d9cfbcaade0dfe222ebecccbc49325c # develop
+      - uses: newrelic/newrelic-android-agent/.github/actions/release-notes/generate@e9406b609f8758a6cff019969a1f3242e0c294f7 # develop
         with:
           version: ${{ inputs.version }}
           overwrite: ${{ inputs.overwrite || false }}
