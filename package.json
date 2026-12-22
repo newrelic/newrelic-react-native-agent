@@ -40,7 +40,7 @@
     "@expo/config-plugins": "^10.1.1",
     "@react-native-community/cli-platform-android": "^13.6.4",
     "lodash.foreach": "^4.5.0",
-    "react-native-promise-rejection-utils": "0.0.1"
+    "promise": "^8.3.0"
   },
   "peerDependencies": {
     "react-native": "*"
