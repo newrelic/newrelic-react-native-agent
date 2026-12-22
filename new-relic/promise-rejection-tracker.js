@@ -64,8 +64,16 @@ function buildOptions(onUnhandled) {
     allRejections: true,
     onUnhandled: (id, error) => {
       // Agent instrumentation must never break the app's own rejection flow.
+      // The tracker may be async (it is in index.js); a rejection from it must
+      // be caught too, otherwise it becomes an unhandled rejection itself and
+      // re-triggers this tracker.
       try {
-        onUnhandled(id, error);
+        const result = onUnhandled(id, error);
+        if (result && typeof result.then === 'function') {
+          result.then(undefined, (e) => {
+            LOG.debug(`unhandled promise rejection tracker failed: ${e}`);
+          });
+        }
       } catch (e) {
         LOG.debug(`unhandled promise rejection tracker failed: ${e}`);
       }

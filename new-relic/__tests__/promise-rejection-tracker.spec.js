@@ -134,6 +134,52 @@ describe('promise-rejection-tracker', () => {
       );
     });
 
+    it('catches async rejections from the supplied tracker', async () => {
+      // index.js passes an async tracker; if it rejected and we ignored the
+      // returned promise it would become an unhandled rejection itself and
+      // re-trigger the tracker.
+      const { enableUnhandledRejectionTracking } = loadTracker();
+      const rejection = Promise.reject(new Error('async tracker failed'));
+      const onUnhandled = jest.fn(() => rejection);
+      const unhandled = jest.fn();
+      process.on('unhandledRejection', unhandled);
+
+      enableUnhandledRejectionTracking(onUnhandled);
+      enable.mock.calls[0][0].onUnhandled(1, new Error('x'));
+      await new Promise((resolve) => setImmediate(resolve));
+
+      process.removeListener('unhandledRejection', unhandled);
+      expect(onUnhandled).toHaveBeenCalledTimes(1);
+      expect(unhandled).not.toHaveBeenCalled();
+    });
+
+    it('does not invoke the DEV handler when __DEV__ is false', () => {
+      const rnOnUnhandled = jest.fn();
+      const originalDev = global.__DEV__;
+      global.__DEV__ = false;
+      try {
+        let mod;
+        jest.isolateModules(() => {
+          jest.doMock(
+            'react-native/Libraries/promiseRejectionTrackingOptions',
+            () => ({ default: { allRejections: true, onUnhandled: rnOnUnhandled } })
+          );
+          mod = require('../promise-rejection-tracker');
+        });
+        const onUnhandled = jest.fn();
+        const error = new Error('prod rejection');
+
+        mod.enableUnhandledRejectionTracking(onUnhandled);
+        enable.mock.calls[0][0].onUnhandled(5, error);
+
+        expect(onUnhandled).toHaveBeenCalledWith(5, error);
+        expect(rnOnUnhandled).not.toHaveBeenCalled();
+        expect(console.warn).not.toHaveBeenCalled();
+      } finally {
+        global.__DEV__ = originalDev;
+      }
+    });
+
     it('swallows errors thrown by the supplied tracker', () => {
       jest.spyOn(console, 'warn').mockImplementation(() => {});
       const { enableUnhandledRejectionTracking } = loadTracker();
