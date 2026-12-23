@@ -93,43 +93,35 @@ describe('promise-rejection-tracker', () => {
       expect(polyfillFactory).not.toHaveBeenCalled();
     });
 
-    it('still forwards to the RN DEV handler when in __DEV__', () => {
-      const rnOnUnhandled = jest.fn();
+    it("never loads React Native's private promiseRejectionTrackingOptions", () => {
+      // That file only exists in RN >= 0.64 and Metro fails the whole build on
+      // an unresolvable require (allowOptionalDependencies defaults to false),
+      // so the agent must not reference it at all.
+      const rnOptionsFactory = jest.fn(() => ({
+        default: { allRejections: true, onUnhandled: jest.fn() },
+      }));
       let mod;
       jest.isolateModules(() => {
         jest.doMock(
           'react-native/Libraries/promiseRejectionTrackingOptions',
-          () => ({ default: { allRejections: true, onUnhandled: rnOnUnhandled } })
-        );
-        mod = require('../promise-rejection-tracker');
-      });
-      const onUnhandled = jest.fn();
-      const error = new Error('dev warning');
-
-      mod.enableUnhandledRejectionTracking(onUnhandled);
-      enable.mock.calls[0][0].onUnhandled(3, error);
-
-      expect(onUnhandled).toHaveBeenCalledWith(3, error);
-      expect(rnOnUnhandled).toHaveBeenCalledWith(3, error);
-    });
-
-    it('falls back to console.warn in __DEV__ when RN exposes no options', () => {
-      const warn = jest.spyOn(console, 'warn').mockImplementation(() => {});
-      let mod;
-      jest.isolateModules(() => {
-        jest.doMock(
-          'react-native/Libraries/promiseRejectionTrackingOptions',
-          () => {
-            throw new Error('Cannot find module');
-          }
+          rnOptionsFactory
         );
         mod = require('../promise-rejection-tracker');
       });
 
       mod.enableUnhandledRejectionTracking(jest.fn());
-      enable.mock.calls[0][0].onUnhandled(4, new Error('legacy rn'));
+      enable.mock.calls[0][0].onUnhandled(3, new Error('dev warning'));
 
-      expect(warn).toHaveBeenCalledWith(
+      expect(rnOptionsFactory).not.toHaveBeenCalled();
+    });
+
+    it('warns with console.warn in __DEV__, as the previous tracker did', () => {
+      const { enableUnhandledRejectionTracking } = loadTracker();
+
+      enableUnhandledRejectionTracking(jest.fn());
+      enable.mock.calls[0][0].onUnhandled(4, new Error('dev rejection'));
+
+      expect(console.warn).toHaveBeenCalledWith(
         expect.stringContaining('Possible Unhandled Promise Rejection (id: 4)')
       );
     });
@@ -153,31 +145,57 @@ describe('promise-rejection-tracker', () => {
       expect(unhandled).not.toHaveBeenCalled();
     });
 
-    it('does not invoke the DEV handler when __DEV__ is false', () => {
-      const rnOnUnhandled = jest.fn();
+    it('still reports to the agent when the DEV warning itself throws', () => {
+      console.warn.mockImplementation(() => {
+        throw new Error('console.warn broke');
+      });
+      const { enableUnhandledRejectionTracking } = loadTracker();
+      const onUnhandled = jest.fn();
+      const error = new Error('x');
+
+      enableUnhandledRejectionTracking(onUnhandled);
+
+      expect(() =>
+        enable.mock.calls[0][0].onUnhandled(6, error)
+      ).not.toThrow();
+      expect(onUnhandled).toHaveBeenCalledWith(6, error);
+    });
+
+    it('does not warn when __DEV__ is false', () => {
       const originalDev = global.__DEV__;
       global.__DEV__ = false;
       try {
-        let mod;
-        jest.isolateModules(() => {
-          jest.doMock(
-            'react-native/Libraries/promiseRejectionTrackingOptions',
-            () => ({ default: { allRejections: true, onUnhandled: rnOnUnhandled } })
-          );
-          mod = require('../promise-rejection-tracker');
-        });
+        const { enableUnhandledRejectionTracking } = loadTracker();
         const onUnhandled = jest.fn();
         const error = new Error('prod rejection');
 
-        mod.enableUnhandledRejectionTracking(onUnhandled);
+        enableUnhandledRejectionTracking(onUnhandled);
         enable.mock.calls[0][0].onUnhandled(5, error);
 
         expect(onUnhandled).toHaveBeenCalledWith(5, error);
-        expect(rnOnUnhandled).not.toHaveBeenCalled();
         expect(console.warn).not.toHaveBeenCalled();
       } finally {
         global.__DEV__ = originalDev;
       }
+    });
+
+    it('does not throw out of startAgent if Hermes setup throws', () => {
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+      enable.mockImplementation(() => {
+        throw new Error('hermes setup failed');
+      });
+      const { enableUnhandledRejectionTracking } = loadTracker();
+
+      let mode;
+      expect(() => {
+        mode = enableUnhandledRejectionTracking(jest.fn());
+      }).not.toThrow();
+
+      expect(mode).toBe('none');
+      expect(log).toHaveBeenCalledWith(expect.stringContaining('[NRMA]'));
+      expect(log).toHaveBeenCalledWith(
+        expect.stringContaining('hermes setup failed')
+      );
     });
 
     it('swallows errors thrown by the supplied tracker', () => {
@@ -247,11 +265,17 @@ describe('promise-rejection-tracker', () => {
         rejectionTracking,
       });
 
+      const log = jest.spyOn(console, 'log').mockImplementation(() => {});
+
       const mode = enableUnhandledRejectionTracking(jest.fn());
 
       expect(mode).toBe('none');
       expect(rejectionTracking.enable).not.toHaveBeenCalled();
       expect(global.Promise).toBe(globalPromise);
+      // Visible without verbose logging, so support can spot it.
+      expect(log).toHaveBeenCalledWith(
+        expect.stringMatching(/\[NRMA\].*tracking skipped/)
+      );
     });
 
     it('skips tracking when the promise package cannot be resolved', () => {
