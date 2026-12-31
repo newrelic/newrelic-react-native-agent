@@ -32,6 +32,15 @@ Symptoms:
 Solution:
 Ensure proper ProGuard rules are added to your ProGuard configuration file. See "Configuring ProGuard Rules" in setup documentation.
 
+**The iOS app crashes on launch with "All launch handlers must be registered before application finishes launching" when `backgroundReportingEnabled` is `true`.**
+
+Symptoms:
+- The app terminates with an `NSInternalInconsistencyException` right after launch on iOS
+- `backgroundReportingEnabled: true` is set and the agent is started only with `NewRelic.startAgent` from JavaScript
+
+Solution:
+Background reporting needs the iOS agent to be started natively, before `didFinishLaunchingWithOptions` returns. See [iOS: background reporting requires a native start](#ios-background-reporting-requires-a-native-start). If you do not need background reporting, set `backgroundReportingEnabled: false`.
+
 
 ## Features
 * Capture JavaScript errors
@@ -223,6 +232,8 @@ import {Platform} from 'react-native';
 
      // iOS Specific
      // Optional: Enable or disable Background Reporting.
+     // Setting this to true also requires starting the agent natively on iOS.
+     // See "iOS: background reporting requires a native start" below.
      backgroundReportingEnabled:false,
 
      // iOS Specific
@@ -333,6 +344,72 @@ Then run `pod install`. After install, `Pods/Pods.xcodeproj` will reference the 
 - *Duplicate symbol errors mentioning `_NewRelic...`* — the project is mixing static linkage with SPM. Confirm `use_frameworks! :linkage => :dynamic` is set, then `pod deintegrate && pod install`.
 - *"package requires tvOS 15"* — bump your iOS app's tvOS deployment target. The SPM package and `NewRelicAgent` itself both require tvOS 15+.
 - *"Swift package not found"* during build — close and reopen the Xcode workspace after `pod install` to let Xcode resolve the package graph.
+
+### iOS: background reporting requires a native start
+
+Background reporting (`backgroundReportingEnabled: true`) is an iOS-only feature. It registers a
+`BGTaskScheduler` launch handler, and iOS only allows that registration **before**
+`application:didFinishLaunchingWithOptions:` returns. `NewRelic.startAgent` runs from JavaScript,
+after the app has finished launching, so it is too late to register the handler. If you only start
+the agent from JavaScript with `backgroundReportingEnabled: true`, the app can terminate on launch with:
+
+```
+*** Terminating app due to uncaught exception 'NSInternalInconsistencyException',
+reason: 'All launch handlers must be registered before application finishes launching'
+```
+
+This is an iOS platform limitation. To use background reporting, start the iOS agent natively in your
+`AppDelegate`, before `didFinishLaunchingWithOptions` returns.
+
+Objective-C (`AppDelegate.mm`):
+
+```objc
+#import <NewRelic/NewRelic.h>
+
+- (BOOL)application:(UIApplication *)application didFinishLaunchingWithOptions:(NSDictionary *)launchOptions
+{
+  // Must run before this method returns.
+  [NewRelic enableFeatures:NRFeatureFlag_BackgroundReporting];
+  [NewRelic setPlatform:(NRMAApplicationPlatform)NRMAPlatform_ReactNative];
+  [NewRelic startWithApplicationToken:@"<IOS-APP-TOKEN>"];
+
+  // ... the rest of your existing setup
+  return [super application:application didFinishLaunchingWithOptions:launchOptions];
+}
+```
+
+Swift (`AppDelegate.swift`):
+
+```swift
+import NewRelic
+
+override func application(
+  _ application: UIApplication,
+  didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil
+) -> Bool {
+  // Must run before this method returns.
+  NewRelic.enableFeatures(NRMAFeatureFlags.NRFeatureFlag_BackgroundReporting)
+  NewRelic.setPlatform(NRMAApplicationPlatform.platform_ReactNative)
+  NewRelic.start(withApplicationToken: "<IOS-APP-TOKEN>")
+
+  // ... the rest of your existing setup
+}
+```
+
+These are the calls the React Native bridge makes when it starts the agent from JavaScript. Anything the
+agent reads only while it starts, such as a custom collector address, must also be set in the native
+start.
+
+Then keep calling `NewRelic.startAgent` from JavaScript, with `backgroundReportingEnabled: true` in the
+configuration, so the JavaScript instrumentation (error, network and navigation tracking) still runs. The
+iOS agent can only be started once per launch, so the native start is the one that takes effect and the
+JavaScript start does not start it again.
+
+iOS agent releases that include the fix for this crash no longer terminate the app when the agent starts
+late. They log an error and skip background refresh for that launch, so starting the agent natively is
+still required to get background reporting.
+
+Android is not affected.
 
 ### AutoLinking and rebuilding
 
