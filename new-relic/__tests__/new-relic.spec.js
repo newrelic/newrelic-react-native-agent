@@ -53,6 +53,18 @@ describe('New Relic', () => {
     expect(testHandler.length).toBe(1);
   });
 
+  it('should not replace the global Promise when adding the rejection handler (keeps Promise.allSettled)', () => {
+    const promiseBefore = global.Promise;
+    const allSettledBefore = global.Promise.allSettled;
+
+    NewRelic.addNewRelicPromiseRejectionHandler();
+
+    expect(NewRelic.state.didAddPromiseRejection).toBe(true);
+    expect(global.Promise).toBe(promiseBefore);
+    expect(typeof global.Promise.allSettled).toBe('function');
+    expect(global.Promise.allSettled).toBe(allSettledBefore);
+  });
+
   it('should not call start multiple times if we are already running', () => {
     NewRelic.startAgent("12345");
     NewRelic.startAgent("12345");

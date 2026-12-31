@@ -4,10 +4,7 @@
  */
 
 import { Platform } from 'react-native';
-import {
-    getUnhandledPromiseRejectionTracker,
-    setUnhandledPromiseRejectionTracker,
-} from 'react-native-promise-rejection-utils';
+import { enableUnhandledRejectionTracking } from './new-relic/promise-rejection-tracker';
 import getCircularReplacer from './new-relic/circular-replacer';
 import { LOG } from './new-relic/nr-logger';
 import utils from './new-relic/nr-utils';
@@ -657,26 +654,20 @@ class NewRelic {
      * @private
      */
     addNewRelicPromiseRejectionHandler() {
-
-        const prevTracker = getUnhandledPromiseRejectionTracker();
-
         if (!this.state.didAddPromiseRejection) {
-            setUnhandledPromiseRejectionTracker(async (id, error) => {
+            // Hooks the engine's existing Promise rejection tracking. This must
+            // never replace the global Promise (it would drop features such as
+            // Promise.allSettled). In DEV the tracker also keeps forwarding to
+            // React Native's own "possible unhandled rejection" warning.
+            enableUnhandledRejectionTracking(async (id, error) => {
                 if (error != undefined) {
                     await this.recordError(error);
                 } else {
                     this.recordBreadcrumb("Possible Unhandled Promise Rejection", {id: id})
                 }
-
-                if (prevTracker !== undefined) {
-                    prevTracker(id, error)
-                }
-
             });
             this.state.didAddPromiseRejection = true;
-
         }
-
     }
 
     /**

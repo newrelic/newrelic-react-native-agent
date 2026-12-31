@@ -9,7 +9,7 @@ module.exports = {
     '^.+\\.jsx?$': 'babel-jest'
   },
   transformIgnorePatterns: [
-    'node_modules/(?!(@?react-native|react-native-promise-rejection-utils)/)'
+    'node_modules/(?!(@?react-native)/)'
   ],
   moduleFileExtensions: [
     'ts',
