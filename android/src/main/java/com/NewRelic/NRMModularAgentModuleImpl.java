@@ -437,8 +437,8 @@ public class NRMModularAgentModuleImpl {
     }
 
     @ReactMethod
-    public void noticeHttpTransaction(String url, String method, int statusCode, int startTime, int endTime, int bytesSent, int bytesReceived, String responseBody) {
-        NewRelic.noticeHttpTransaction(url, method, statusCode, startTime, endTime, bytesSent, bytesReceived, responseBody);
+    public void noticeHttpTransaction(String url, String method, int statusCode, double startTime, double endTime, int bytesSent, int bytesReceived, String responseBody) {
+        NewRelic.noticeHttpTransaction(url, method, statusCode, (long) startTime, (long) endTime, bytesSent, bytesReceived, responseBody);
     }
 
     @ReactMethod

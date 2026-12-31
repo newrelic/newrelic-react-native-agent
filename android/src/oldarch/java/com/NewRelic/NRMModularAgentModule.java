@@ -178,7 +178,7 @@ public class NRMModularAgentModule extends ReactContextBaseJavaModule {
     }
 
     @ReactMethod
-    public void noticeHttpTransaction(String url, String method,int statusCode, int startTime, int endTime, int bytesSent, int bytesReceived, String responseBody) {
+    public void noticeHttpTransaction(String url, String method,int statusCode, double startTime, double endTime, int bytesSent, int bytesReceived, String responseBody) {
         impl.noticeHttpTransaction(url, method, statusCode, startTime, endTime, bytesSent, bytesReceived, responseBody);
     }
 
